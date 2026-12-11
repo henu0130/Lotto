@@ -1,8 +1,10 @@
-name: 매주 당첨번호 갱신
+name: 매주 당첨번호 갱신 (로또, 연금복권)
 on:
   schedule:
     - cron: "0 14 * * 6"   # 토요일 23:00 KST
     - cron: "0 22 * * 6"   # 일요일 07:00 KST (재시도)
+    - cron: "0 13 * * 4"   # 목요일 22:00 KST (연금복권 추첨 후)
+    - cron: "0 22 * * 4"   # 금요일 07:00 KST (재시도)
   workflow_dispatch:
 permissions:
   contents: write
