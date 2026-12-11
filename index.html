@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로또 번호 추첨기</title>
+<meta name="claude:search" content="로또 6/45 번호를 뽑는 추첨기입니다. 처음 화면에서 자동과 수동을 고르고, 자동은 버튼 하나로 1~5게임을 무작위로 뽑으며, 수동은 게임 수를 정하고 1~45 번호판에서 직접 고른 뒤 모자란 칸만 반자동으로 채울 수 있습니다. 처음 화면 위에 지난 회차 당첨번호와 당첨금이 나옵니다. 줄마다 고정 체크와 뽑기 버튼이 있고, 번호는 색깔 공으로 보입니다. 복권 번호 생성기, 반자동 번호 뽑기.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 신나고 단순한 주말 추첨 방송
+   IDEA: 추첨 방송 무대 + 실제 로또 용지(A~E줄, 1~45 번호판)
+   PICTURE: 남색 무대 위 줄지어 놓인 광택 있는 공식 색깔 공
+   COLOUR and TYPE: 남색 무대 #14246b, 노란 강조 #fbc400, 흰 카드 / Noto Sans KR 800 제목 + Noto Sans KR
+   LAYOUT: 처음 화면은 큰 자동/수동 카드 두 장, 각 화면은 무대(공) 아래 조작부, 맨 아래 동행복권 링크 */
+:root{color-scheme:light dark;--bg:light-dark(#eef1fb,#0b1030);--ink:light-dark(#121a3d,#eef1ff);--stage:light-dark(#14246b,#16205a);--card:light-dark(#fff,#141b45);--line:light-dark(#d9def0,#2a3470);--muted:light-dark(#5a6286,#a7aed6);--acc:#fbc400}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.stage{background:radial-gradient(120% 80% at 50% 0%,#2b44b8 0%,var(--stage) 60%);color:#fff;padding:clamp(22px,4vw,44px) max(5vw,16px) clamp(26px,4vw,40px)}
+.wrap{max-width:760px;margin:0 auto}
+h1{font:800 clamp(30px,6.5vw,46px)/1.2 "Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.sub{margin:0 0 20px;color:#c9d2ff}
+.back{display:inline-flex;align-items:center;height:40px;padding:0 14px;margin-bottom:14px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:none;color:#fff;font:700 14px "Noto Sans KR",sans-serif;cursor:pointer}
+[hidden]{display:none!important}
+/* 처음 화면 */
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.mode{display:grid;gap:10px;text-align:left;padding:22px 20px;border-radius:22px;border:0;cursor:pointer;font:inherit;color:#1a1400;background:var(--acc);box-shadow:0 6px 0 #c99a00}
+.mode.m2{background:#fff;color:#14246b;box-shadow:0 6px 0 #aab4dc}
+.mode:active{transform:translateY(3px);box-shadow:0 3px 0 #c99a00}
+.mode b{font:800 clamp(26px,6vw,36px)/1 "Noto Sans KR",sans-serif;letter-spacing:-.02em}
+.mode span{font-size:15px}
+.mode .mini{display:flex;gap:5px}
+.mode .mini .ball{width:30px;font-size:13px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+@media(max-width:480px){.modes{grid-template-columns:minmax(0,1fr)}}
+/* 공 */
+.games{display:grid;gap:12px}
+.game{display:flex;align-items:center;gap:clamp(6px,1.6vw,12px);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:8px 14px 8px 10px}
+.gl{flex:none;width:2.2em;font-weight:900;color:#ffe27a;text-align:center}
+.balls{display:flex;flex-wrap:wrap;gap:clamp(5px,1.4vw,10px)}
+.ball{--c:#aaa;position:relative;width:clamp(38px,9.5vw,54px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;font:900 clamp(15px,3.8vw,21px)/1 "Noto Sans KR",sans-serif;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.75) 0 12%,transparent 34%),radial-gradient(circle at 50% 50%,var(--c) 55%,color-mix(in srgb,var(--c),#000 28%) 100%);box-shadow:0 4px 0 rgba(0,0,0,.25),0 8px 14px rgba(0,0,0,.25)}
+.ball.empty{background:rgba(255,255,255,.12);box-shadow:inset 0 2px 6px rgba(0,0,0,.3);color:rgba(255,255,255,.35);text-shadow:none}
+.ball.pop{animation:pop .45s cubic-bezier(.2,1.6,.4,1) both}
+.ball.auto::after{content:"자";position:absolute;right:-3px;bottom:-3px;width:17px;height:17px;border-radius:50%;background:#fff;color:#14246b;font:900 10px/17px "Noto Sans KR",sans-serif;text-align:center;text-shadow:none}
+@keyframes pop{from{transform:translateY(-26px) scale(.3) rotate(-90deg);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.ball.pop{animation:none}}
+.y{--c:#f5b800}.b{--c:#3fa7e0}.r{--c:#f0525a}.g{--c:#8e8e99}.n{--c:#7fbf2a}
+/* 수동 줄 */
+.mrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.14);border-radius:22px;padding:10px 12px;cursor:pointer}
+.mrow.on{border-color:var(--acc);background:rgba(251,196,0,.12)}
+.mrow.locked{opacity:.75}
+.mrow .ball{width:clamp(34px,8.6vw,46px);font-size:clamp(14px,3.4vw,18px)}
+.tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chk{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:12px;background:rgba(255,255,255,.12);font-size:14px;font-weight:700;cursor:pointer}
+.chk input{width:20px;height:20px;accent-color:var(--acc);margin:0}
+.tb{height:40px;padding:0 14px;border:0;border-radius:12px;font:700 14px "Noto Sans KR",sans-serif;cursor:pointer;background:var(--acc);color:#1a1400}
+.tb.ghost{background:rgba(255,255,255,.12);color:#fff}
+.tb:disabled{opacity:.4;cursor:default}
+.hint{font-size:13px;color:#c9d2ff;margin-left:auto}
+/* 번호판 */
+.pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+@media(max-width:420px){.pad{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.pad button{height:44px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--ink);font:700 16px "Noto Sans KR",sans-serif;cursor:pointer}
+.pad button.sel{background:var(--stage);border-color:var(--stage);color:#fff}
+.pad button.au{border:2px dashed var(--stage)}
+.pad button:disabled{opacity:.35;cursor:default}
+.padh{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;margin:0 0 8px;font-weight:700}
+.padh small{font-weight:400;color:var(--muted)}
+/* 조작부 */
+.band{padding:clamp(22px,4vw,36px) max(5vw,16px)}
+.ctrl{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px}
+.seg button{min-width:44px;height:44px;border:0;background:none;color:var(--ink);font:700 16px "Noto Sans KR",sans-serif;border-radius:10px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--stage);color:#fff}
+.lab{font-weight:700;color:var(--muted)}
+.go{flex:1 1 200px;height:56px;border:0;border-radius:16px;background:var(--acc);color:#1a1400;font:800 20px "Noto Sans KR",sans-serif;letter-spacing:-.02em;cursor:pointer;box-shadow:0 5px 0 #c99a00}
+.go:active{transform:translateY(3px);box-shadow:0 2px 0 #c99a00}
+.sec{height:44px;padding:0 16px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:700 15px "Noto Sans KR",sans-serif;cursor:pointer}
+button:focus-visible,.chk:focus-within{outline:3px solid #6f8cff;outline-offset:2px}
+.msg{min-height:1.5em;color:var(--muted);font-size:14px;margin:10px 0 0}
+h2{font-size:20px;margin:26px 0 10px}
+.hist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.hist li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.hist time{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+.hist .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:3px 0}
+.hist .ball{width:30px;font-size:13px;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+.hist .gl{color:var(--muted);width:1.8em;font-size:13px}
+.empty-h{color:var(--muted)}
+.note{font-size:14px;color:var(--muted)}
+footer{background:var(--stage);color:#dfe5ff;padding:24px max(5vw,16px) 32px}
+footer a{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;background:#fff;color:#14246b;font-weight:900;text-decoration:none}
+footer p{margin:10px 0 0;font-size:14px}
+/* 지난 회차 당첨 정보 */
+.win{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:22px;padding:16px 18px;margin-bottom:22px}
+.win h2{margin:0;font:800 clamp(20px,4.6vw,26px)/1.2 "Noto Sans KR",sans-serif;letter-spacing:-.02em;color:#fff}
+.win .d{font-size:14px;color:#c9d2ff;margin:2px 0 12px}
+.win .balls{align-items:center}
+.win .ball{width:clamp(34px,8.6vw,46px);font-size:clamp(14px,3.4vw,18px)}
+.win .plus{font-weight:900;color:#ffe27a;font-size:20px}
+.prize{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.prize div{background:rgba(0,0,0,.18);border-radius:14px;padding:10px 12px}
+.prize small{display:block;color:#c9d2ff;font-size:13px}
+.prize b{display:block;font-size:clamp(18px,4.4vw,24px);line-height:1.2;white-space:nowrap;color:#ffe27a}
+.prize span{font-size:13px;color:#dfe5ff}
+.win a{display:inline-block;margin-top:12px;color:#fff;font-size:14px;font-weight:700}
+@media(max-width:380px){.prize{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<section class="stage"><div class="wrap">
+  <button class="back" id="back" hidden>← 처음으로</button>
+  <div class="win" id="win" hidden></div>
+  <h1 id="ttl">이번 주 로또 번호</h1>
+  <p class="sub" id="sub">자동으로 뽑을지, 직접 고를지 선택해 주세요.</p>
+
+  <div id="vHome" class="modes">
+    <button class="mode" data-go="auto"><b>자동</b><span>버튼 한 번에 1~5게임을 모두 무작위로 뽑아요.</span><div class="mini"><span class="ball y">7</span><span class="ball b">19</span><span class="ball r">23</span></div></button>
+    <button class="mode m2" data-go="manual"><b>수동</b><span>번호판에서 직접 고르고, 모자란 칸만 반자동으로 채울 수 있어요.</span><div class="mini"><span class="ball g">34</span><span class="ball n">42</span><span class="ball empty" style="color:#14246b">?</span></div></button>
+  </div>
+
+  <div id="vAuto" class="games" aria-live="polite" hidden></div>
+  <div id="vManual" class="games" hidden></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <div id="cAuto" hidden>
+    <div class="ctrl">
+      <span class="lab" id="cntlab">게임 수</span>
+      <div class="seg" id="seg" role="group" aria-labelledby="cntlab"></div>
+      <button class="go" id="go">번호 뽑기</button>
+    </div>
+    <div class="ctrl" style="margin-top:12px"><button class="sec" id="copy">번호 복사</button></div>
+  </div>
+
+  <div id="cManual" hidden>
+    <div class="ctrl" style="margin-bottom:16px">
+      <span class="lab" id="mcntlab">게임 수</span>
+      <div class="seg" id="seg2" role="group" aria-labelledby="mcntlab"></div>
+    </div>
+    <div class="padh"><span id="padt">A줄 번호 고르기</span><small>다시 누르면 빠져요 · 점선은 자동으로 채운 번호</small></div>
+    <div class="pad" id="pad"></div>
+    <div class="ctrl" style="margin-top:14px">
+      <button class="go" id="mAll">고정 안 한 줄 모두 뽑기</button>
+    </div>
+    <div class="ctrl" style="margin-top:12px">
+      <button class="sec" id="mCopy">번호 복사</button>
+      <button class="sec" id="mSave">기록에 저장</button>
+      <button class="sec" id="mReset">고정 안 한 줄 비우기</button>
+    </div>
+  </div>
+
+  <p class="msg" id="msg"></p>
+
+  <div id="hWrap" hidden>
+    <h2>최근 뽑은 번호</h2>
+    <ul class="hist" id="hist"></ul>
+    <div class="ctrl" style="margin-top:10px"><button class="sec" id="clear">기록 지우기</button></div>
+  </div>
+  <p class="note" style="margin-top:24px">공 색깔은 실제 로또 공처럼 번호대별로 달라요: 1~10 노랑, 11~20 파랑, 21~30 빨강, 31~40 회색, 41~45 초록. 어떤 번호든 1등 확률은 똑같이 약 814만 분의 1이에요. 재미로 즐겨 주세요.</p>
+</div></section>
+
+<footer><div class="wrap">
+  <a href="https://dhlottery.co.kr" target="_blank" rel="noopener">동행복권 사이트 바로가기 →</a>
+  <p>주소: dhlottery.co.kr · 당첨 번호 확인과 온라인 구매는 공식 사이트에서 하세요.</p>
+</div></footer>
+
+<script type="application/json" id="latest">{"round": 1253, "date": "20261205", "nums": [6, 12, 16, 20, 32, 41], "bonus": 18, "ranks": [{"n": 16, "amt": 1681434985}, {"n": 89, "amt": 50380075}, {"n": 3799, "amt": 1180265}, {"n": 167446, "amt": 50000}, {"n": 2664568, "amt": 5000}], "sales": 57565753170}</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const L='ABCDE';
+let count=5,mcount=5,cur=[],hist=[],act=0;
+// 수동 줄: m = 직접 고른 번호, a = 자동으로 채운 번호, lock = 고정
+let rows=Array.from({length:5},()=>({m:[],a:[],lock:false}));
+try{
+  const s=JSON.parse(localStorage.getItem('lotto-hist')||'[]');if(Array.isArray(s))hist=s.slice(0,10);
+  const c=+localStorage.getItem('lotto-count');if(c>=1&&c<=5)count=c;const mc=+localStorage.getItem('lotto-mcount');if(mc>=1&&mc<=5)mcount=mc;
+  const r=JSON.parse(localStorage.getItem('lotto-manual')||'null');
+  if(Array.isArray(r)&&r.length===5)rows=r.map(x=>({m:(x.m||[]).filter(n=>n>=1&&n<=45),a:(x.a||[]).filter(n=>n>=1&&n<=45),lock:!!x.lock}));
+}catch(e){}
+
+const cls=n=>n<=10?'y':n<=20?'b':n<=30?'r':n<=40?'g':'n';
+function rand(max){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]%max}
+// keep 에 있는 번호는 그대로 두고, 나머지만 무작위로 채워 6개를 만든다
+function fill(keep){const pool=Array.from({length:45},(_,i)=>i+1).filter(n=>!keep.includes(n)),out=[];while(keep.length+out.length<6)out.push(pool.splice(rand(pool.length),1)[0]);return out}
+const ball=(n,o={})=>`<span class="ball ${cls(n)}${o.pop?' pop':''}${o.auto?' auto':''}" style="animation-delay:${o.d||0}ms">${n}</span>`;
+const sorted=r=>[...r.m.map(n=>({n})),...r.a.map(n=>({n,auto:1}))].sort((x,y)=>x.n-y.n);
+function save(){try{localStorage.setItem('lotto-hist',JSON.stringify(hist));localStorage.setItem('lotto-count',String(count));localStorage.setItem('lotto-mcount',String(mcount));localStorage.setItem('lotto-manual',JSON.stringify(rows))}catch(e){}}
+function stamp(){const d=new Date(),p=x=>String(x).padStart(2,'0');return `${d.getMonth()+1}월 ${d.getDate()}일 ${p(d.getHours())}:${p(d.getMinutes())}`}
+const say=t=>$('msg').textContent=t;
+
+/* 지난 회차 당첨 정보 (매주 자동 업데이트되는 데이터) */
+function renderWin(){
+  let w;try{w=JSON.parse($('latest').textContent)}catch(e){return}
+  if(!w||!w.round||!Array.isArray(w.nums))return;
+  const won=n=>{n=+n;if(n>=1e8){const e=Math.floor(n/1e8),m=Math.round(n%1e8/1e4);return e+'억'+(m?' '+m.toLocaleString('ko-KR')+'만':'')+'원'}return n>=1e4?Math.round(n/1e4).toLocaleString('ko-KR')+'만원':n.toLocaleString('ko-KR')+'원'};
+  const d=String(w.date||''),ds=d.length===8?`${d.slice(0,4)}.${d.slice(4,6)}.${d.slice(6)}`:'';
+  const r=w.ranks||[];const cell=(i,t)=>r[i]?`<div><small>${t}</small><b>${won(r[i].amt)}</b><span>${(+r[i].n).toLocaleString('ko-KR')}명 당첨</span></div>`:'';
+  $('win').innerHTML=`<h2>지난주 당첨번호 · 제${+w.round}회</h2><p class="d">${ds} 추첨</p>
+    <div class="balls">${w.nums.map(n=>ball(+n)).join('')}<span class="plus">+</span>${ball(+w.bonus)}</div>
+    <div class="prize">${cell(0,'1등 1인당 당첨금')}${cell(1,'2등 1인당 당첨금')}</div>
+    <a href="https://www.dhlottery.co.kr/lt645/result" target="_blank" rel="noopener">전체 결과 보기 →</a>`;
+  winOk=true;
+}
+let winOk=false;
+/* 화면 전환 (#auto, #manual) */
+function route(){
+  const v=location.hash==='#auto'?'auto':location.hash==='#manual'?'manual':'home';
+  $('vHome').hidden=v!=='home';$('win').hidden=v!=='home'||!winOk;$('vAuto').hidden=$('cAuto').hidden=v!=='auto';$('vManual').hidden=$('cManual').hidden=v!=='manual';
+  $('back').hidden=v==='home';$('hWrap').hidden=v==='home';
+  $('ttl').textContent=v==='auto'?'자동 번호 뽑기':v==='manual'?'수동 · 반자동':'이번 주 로또 번호';
+  $('sub').textContent=v==='auto'?'1부터 45까지, 겹치지 않는 숫자 6개를 뽑아 드려요.':v==='manual'?'줄을 누르고 아래 번호판에서 고르세요. 덜 고른 칸은 뽑기 버튼으로 채워져요.':'자동으로 뽑을지, 직접 고를지 선택해 주세요.';
+  say('');
+  if(v==='manual')renderManual();
+}
+document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.go}));
+$('back').addEventListener('click',()=>{location.hash=''});
+window.addEventListener('hashchange',route);
+
+/* 자동 */
+function renderSeg(){$('seg').innerHTML=[1,2,3,4,5].map(n=>`<button aria-pressed="${n===count}" data-n="${n}">${n}</button>`).join('')}
+function renderAuto(pop){
+  const g=cur.length?cur:Array.from({length:count},()=>null);
+  $('vAuto').innerHTML=g.map((x,i)=>`<div class="game"><span class="gl">${L[i]}</span><div class="balls">${x?x.map((n,j)=>ball(n,{pop,d:(i*6+j)*70})).join(''):'<span class="ball empty">?</span>'.repeat(6)}</div></div>`).join('');
+}
+$('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;count=+b.dataset.n;cur=[];renderSeg();renderAuto();save()});
+$('go').addEventListener('click',()=>{
+  cur=Array.from({length:count},()=>fill([]).sort((a,b)=>a-b));
+  renderAuto(true);addHist(cur);say(`${count}게임을 뽑았어요. 행운을 빌어요!`);
+});
+$('copy').addEventListener('click',()=>copy(cur));
+
+/* 수동 */
+function renderManual(popRow){
+  if(act>=mcount)act=0;
+  $('seg2').innerHTML=[1,2,3,4,5].map(n=>`<button aria-pressed="${n===mcount}" data-n="${n}">${n}</button>`).join('');
+  $('vManual').innerHTML=rows.slice(0,mcount).map((r,i)=>{
+    const b=sorted(r),n=b.length;
+    return `<div class="mrow${i===act?' on':''}${r.lock?' locked':''}" data-r="${i}">
+      <span class="gl">${L[i]}</span>
+      <div class="balls">${b.map((x,j)=>ball(x.n,{auto:x.auto,pop:popRow===i&&x.auto,d:j*60})).join('')}${'<span class="ball empty">?</span>'.repeat(6-n)}</div>
+      <div class="tools">
+        <label class="chk"><input type="checkbox" data-lock="${i}"${r.lock?' checked':''}${n<6?' disabled':''}> 고정</label>
+        <button class="tb" data-draw="${i}"${r.lock?' disabled':''}>${r.m.length?'나머지 뽑기':'번호 뽑기'}</button>
+        <button class="tb ghost" data-clr="${i}"${r.lock||!n?' disabled':''}>비우기</button>
+        <span class="hint">${r.lock?'고정됨':n<6?`${6-n}개 더 필요`:'완성'}</span>
+      </div></div>`}).join('');
+  renderPad();
+}
+function renderPad(){
+  const r=rows[act],full=r.m.length+r.a.length>=6;
+  $('padt').textContent=r.lock?`${L[act]}줄은 고정돼 있어요`:`${L[act]}줄 번호 고르기 (${r.m.length+r.a.length}/6)`;
+  $('pad').innerHTML=Array.from({length:45},(_,i)=>{const n=i+1,m=r.m.includes(n),a=r.a.includes(n);
+    return `<button data-n="${n}" class="${m||a?'sel':''}${a?' au':''}" aria-pressed="${m||a}"${r.lock||(full&&!m&&!a)?' disabled':''}>${n}</button>`}).join('');
+}
+$('vManual').addEventListener('click',e=>{
+  const t=e.target;
+  if(t.dataset.lock!==undefined)return; // 체크박스는 change 에서 처리
+  const d=t.closest('[data-draw]'),c=t.closest('[data-clr]'),row=t.closest('[data-r]');
+  if(d){const i=+d.dataset.draw;act=i;drawRow(i);renderManual(i);save();say(`${L[i]}줄을 채웠어요. 마음에 들면 고정을 체크하세요.`);return}
+  if(c){const i=+c.dataset.clr;rows[i].m=[];rows[i].a=[];act=i;renderManual();save();return}
+  if(row&&!t.closest('label')){act=+row.dataset.r;renderManual()}
+});
+$('vManual').addEventListener('change',e=>{const i=e.target.dataset.lock;if(i===undefined)return;rows[+i].lock=e.target.checked;renderManual();save()});
+function drawRow(i){const r=rows[i];if(r.lock)return;r.a=fill(r.m)}
+$('pad').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;const n=+b.dataset.n,r=rows[act];
+  if(r.m.includes(n))r.m=r.m.filter(x=>x!==n);
+  else if(r.a.includes(n))r.a=r.a.filter(x=>x!==n);
+  else if(r.m.length+r.a.length<6)r.m.push(n);
+  renderManual();save();
+});
+$('mAll').addEventListener('click',()=>{
+  const open=rows.map((r,i)=>r.lock||i>=mcount?-1:i).filter(i=>i>=0);
+  if(!open.length){say('모든 줄이 고정돼 있어요. 바꾸려면 고정을 풀어 주세요.');return}
+  open.forEach(drawRow);renderManual();
+  document.querySelectorAll('#vManual .ball.auto').forEach((x,j)=>{x.classList.add('pop');x.style.animationDelay=j*50+'ms'});
+  save();say(`${open.map(i=>L[i]).join(', ')}줄을 채웠어요. 직접 고른 번호는 그대로 두었어요.`);
+});
+$('seg2').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mcount=+b.dataset.n;renderManual();save();say(`${mcount}게임으로 바꿨어요. 숨긴 줄의 번호는 지워지지 않고 남아 있어요.`)});
+$('mReset').addEventListener('click',()=>{rows.forEach((r,i)=>{if(!r.lock&&i<mcount){r.m=[];r.a=[]}});renderManual();save();say('고정 안 한 줄을 비웠어요.')});
+const doneRows=()=>rows.slice(0,mcount).filter(r=>r.m.length+r.a.length===6).map(r=>[...r.m,...r.a].sort((a,b)=>a-b));
+$('mCopy').addEventListener('click',()=>copy(doneRows()));
+$('mSave').addEventListener('click',()=>{const g=doneRows();if(!g.length){say('6개가 다 채워진 줄이 없어요.');return}addHist(g);say(`완성된 ${g.length}줄을 기록에 저장했어요.`)});
+
+/* 공통 */
+async function copy(g){
+  if(!g.length){say('먼저 번호를 뽑아 주세요.');return}
+  const txt=g.map((x,i)=>`${L[i]}: ${x.join(', ')}`).join('\n');
+  try{await navigator.clipboard.writeText(txt);say('번호를 복사했어요. 메모장이나 카톡에 붙여넣을 수 있어요.')}
+  catch(e){say('복사가 막혀 있어요. 화면의 번호를 직접 적어 주세요.')}
+}
+function addHist(g){hist.unshift({t:stamp(),g});hist=hist.slice(0,10);save();renderHist()}
+function renderHist(){
+  $('hist').innerHTML=hist.length?hist.map(h=>`<li><time>${h.t}</time>${h.g.map((g,i)=>`<div class="row"><span class="gl">${L[i]}</span>${g.map(n=>ball(n)).join('')}</div>`).join('')}</li>`).join(''):'<li class="empty-h">아직 저장된 번호가 없어요.</li>';
+}
+$('clear').addEventListener('click',()=>{hist=[];save();renderHist();say('기록을 지웠어요.')});
+
+renderWin();renderSeg();renderAuto();renderHist();route();
+}
+</script>
+</body>
+</html>
