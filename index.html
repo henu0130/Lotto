@@ -129,6 +129,16 @@ footer p{margin:10px 0 0;font-size:14px}
 .dpad button.del{grid-column:1/-1;font-size:16px}
 .dpad button:disabled{opacity:.35;cursor:default}
 .hist .jo{height:30px;font-size:13px;padding:0 8px;background:var(--stage);color:#fff}
+/* 모바일 번호 창 */
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;height:52px;padding:0 18px;border:0;border-radius:999px;background:var(--acc);color:#1a1400;font:800 16px "Noto Sans KR",sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);cursor:pointer}
+.pipv{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(5,10,40,.55);display:grid;align-items:end}
+.sheet>div{background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:18px max(5vw,16px) calc(20px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.sheet h3{margin:0 0 6px;font-size:20px}
+.sheet p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.sheet canvas{width:100%;max-width:520px;height:auto;border-radius:14px;display:block}
+.sheet .ctrl{margin-top:14px}
+.sheet a.go{display:grid;place-items:center;text-decoration:none}
 </style>
 </head>
 <body>
@@ -231,8 +241,16 @@ footer p{margin:10px 0 0;font-size:14px}
   <p class="note" id="lnote" style="margin-top:24px">공 색깔은 실제 로또 공처럼 번호대별로 달라요: 1~10 노랑, 11~20 파랑, 21~30 빨강, 31~40 회색, 41~45 초록. 어떤 번호든 1등 확률은 똑같이 약 814만 분의 1이에요. 재미로 즐겨 주세요.</p>
 </div></section>
 
+<button class="fab" id="fab" hidden>번호 창 띄우기</button>
+<div class="sheet" id="sheet" hidden><div>
+  <h3>내 번호</h3>
+  <p>이 휴대폰에서는 떠 있는 번호 창을 쓸 수 없어서, 여기서 번호를 확인하거나 복사해 주세요.</p>
+  <div id="sheetImg"></div>
+  <div class="ctrl"><button class="sec" id="sheetCopy">번호 복사</button><button class="sec" id="sheetClose">닫기</button></div>
+  <div class="ctrl"><a class="go" id="sheetGo" href="https://dhlottery.co.kr" target="_blank" rel="noopener">동행복권으로 이동</a></div>
+</div></div>
 <footer><div class="wrap">
-  <a href="https://dhlottery.co.kr" target="_blank" rel="noopener">동행복권 사이트 바로가기 →</a>
+  <a id="dhLink" href="https://dhlottery.co.kr" target="_blank" rel="noopener">동행복권 사이트 바로가기 →</a>
   <p>주소: dhlottery.co.kr · 당첨 번호 확인과 온라인 구매는 공식 사이트에서 하세요.</p>
 </div></footer>
 
@@ -503,6 +521,67 @@ function renderHist(){
 }
 $('clear').addEventListener('click',()=>{hist=[];save();renderHist();say('기록을 지웠어요.')});
 
+/* 모바일 번호 창: 이번 방문에서 번호를 뽑은 뒤에만, 동행복권으로 이동할 때 떠 있는 작은 창(PiP)으로 보여 준다 */
+const mobile=matchMedia('(pointer:coarse)').matches;
+let picked=null;
+const LC={y:'#f5b800',b:'#3fa7e0',r:'#f0525a',g:'#8e8e99',n:'#7fbf2a'},PC=['#f0525a','#f5962f','#f5b800','#3fa7e0','#7a68d8','#8e8e99'];
+function getPick(){
+  if(picked==='auto'&&cur.length)return{t:'로또 6/45',l:cur};
+  if(picked==='manual'){const g=doneRows();if(g.length)return{t:'로또 6/45',l:g}}
+  if(picked==='pension-auto'&&pcur.length)return{t:'연금복권 720+',p:pcur};
+  if(picked==='pension-manual'){const g=pdone();if(g.length)return{t:'연금복권 720+',p:g}}
+  return null;
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#go,#mAll,#pgo,#pAll,[data-draw],#pad button,#dpad button'))return;
+  setTimeout(()=>{picked=view;refreshFloat()},0);
+},true);
+function paint(cv,pk){
+  // 작은 PiP 창용: 제목 없이 번호만 촘촘하게 (한 줄 높이 44px)
+  const rows=pk.l||pk.p,S=2,W=340,RH=44,H=rows.length*RH+12;cv.width=W*S;cv.height=H*S;
+  const c=cv.getContext('2d'),F='"Noto Sans KR",sans-serif';c.scale(S,S);
+  c.fillStyle='#14246b';c.fillRect(0,0,W,H);c.textBaseline='middle';
+  // 반사광 없이 단색 공 + 테두리, 숫자는 굵게 하고 어두운 외곽선을 둘러 또렷하게
+  const ballAt=(x,y,r,col,txt)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.lineWidth=1.5;c.strokeStyle='rgba(0,0,0,.25)';c.stroke();c.font=`900 ${Math.round(r*1.05)}px ${F}`;c.textAlign='center';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.35)';c.strokeText(txt,x,y+1);c.fillStyle='#fff';c.fillText(txt,x,y+1)};
+  rows.forEach((g,i)=>{
+    const y=6+i*RH+RH/2;c.fillStyle='#ffe27a';c.font='900 16px '+F;c.textAlign='left';c.fillText(L[i],10,y+1);
+    if(pk.l){g.forEach((n,k)=>ballAt(54+k*46,y,19,LC[cls(n)],String(n)))}
+    else{c.fillStyle='#fff';c.beginPath();c.roundRect?c.roundRect(28,y-14,66,28,8):c.rect(28,y-14,66,28);c.fill();c.fillStyle='#14246b';c.font='900 14px '+F;c.textAlign='center';c.fillText(PJ(g.j),61,y+1);g.d.forEach((n,k)=>ballAt(118+k*38,y,16,PC[k],String(n)))}
+  });
+}
+const cv=document.createElement('canvas'),vid=document.createElement('video');
+vid.className='pipv';vid.muted=true;vid.playsInline=true;vid.setAttribute('playsinline','');vid.setAttribute('muted','');
+let streamOn=false,tick=null;
+const pipOK=()=>!!((document.pictureInPictureEnabled&&vid.requestPictureInPicture)||(vid.webkitSupportsPresentationMode&&vid.webkitSupportsPresentationMode('picture-in-picture')));
+function refreshFloat(){
+  const pk=getPick();$('fab').hidden=!(mobile&&pk);
+  if(!pk)return;paint(cv,pk);
+  if(mobile&&!streamOn&&cv.captureStream){try{document.body.appendChild(vid);vid.srcObject=cv.captureStream(5);vid.play().catch(()=>{});streamOn=true;tick=setInterval(()=>{const k=getPick();if(k)paint(cv,k)},800)}catch(e){}}
+}
+function pipActive(){return document.pictureInPictureElement===vid||vid.webkitPresentationMode==='picture-in-picture'}
+function startPip(){
+  try{
+    if(document.pictureInPictureEnabled&&vid.requestPictureInPicture){vid.play().catch(()=>{});return vid.requestPictureInPicture().then(()=>true,()=>false)}
+    if(vid.webkitSupportsPresentationMode&&vid.webkitSupportsPresentationMode('picture-in-picture')){vid.play().catch(()=>{});vid.webkitSetPresentationMode('picture-in-picture');return Promise.resolve(true)}
+  }catch(e){}
+  return Promise.resolve(false);
+}
+function stopPip(){try{if(document.pictureInPictureElement)document.exitPictureInPicture();else if(vid.webkitPresentationMode==='picture-in-picture')vid.webkitSetPresentationMode('inline')}catch(e){}}
+function showSheet(){const pk=getPick();if(!pk)return;const c2=document.createElement('canvas');paint(c2,pk);$('sheetImg').replaceChildren(c2);$('sheet').hidden=false}
+$('fab').addEventListener('click',()=>{if(pipActive()){stopPip();return}if(!streamOn||!pipOK()){showSheet();return}startPip().then(ok=>{if(!ok)showSheet()})});
+$('dhLink').addEventListener('click',e=>{
+  if(!mobile||!getPick())return; // 번호를 뽑기 전이거나 PC면 그냥 이동
+  if(streamOn&&pipOK()){startPip();return} // 번호 창을 띄우고 새 창으로 이동
+  e.preventDefault();showSheet();
+});
+$('sheetClose').addEventListener('click',()=>{$('sheet').hidden=true});
+$('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').hidden=true});
+$('sheetCopy').addEventListener('click',()=>{const pk=getPick();if(!pk)return;pk.l?copy(pk.l):pcopy(pk.p)});
+$('sheetGo').addEventListener('click',()=>{$('sheet').hidden=true});
+vid.addEventListener('leavepictureinpicture',()=>{$('fab').textContent='번호 창 띄우기'});
+vid.addEventListener('enterpictureinpicture',()=>{$('fab').textContent='번호 창 닫기'});
+vid.addEventListener('webkitpresentationmodechanged',()=>{$('fab').textContent=pipActive()?'번호 창 닫기':'번호 창 띄우기'});
+window.addEventListener('pagehide',()=>{stopPip();clearInterval(tick)});
 renderWin();renderPWin();renderSeg();renderAuto();renderHist();renderPSeg();renderPAuto();renderPHist();route();
 }
 </script>
