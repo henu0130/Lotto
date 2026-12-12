@@ -246,6 +246,7 @@ footer p{margin:10px 0 0;font-size:14px}
   <h3>내 번호</h3>
   <p>이 휴대폰에서는 떠 있는 번호 창을 쓸 수 없어서, 여기서 번호를 확인하거나 복사해 주세요.</p>
   <div id="sheetImg"></div>
+  <p id="sheetWhy" style="margin:8px 0 0;font-size:12px"></p>
   <div class="ctrl"><button class="sec" id="sheetCopy">번호 복사</button><button class="sec" id="sheetClose">닫기</button></div>
   <div class="ctrl"><a class="go" id="sheetGo" href="https://dhlottery.co.kr" target="_blank" rel="noopener">동행복권으로 이동</a></div>
 </div></div>
@@ -551,13 +552,30 @@ function paint(cv,pk){
 }
 const cv=document.createElement('canvas'),vid=document.createElement('video');
 vid.className='pipv';vid.muted=true;vid.playsInline=true;vid.setAttribute('playsinline','');vid.setAttribute('muted','');
-let streamOn=false,tick=null;
-const pipOK=()=>!!((document.pictureInPictureEnabled&&vid.requestPictureInPicture)||(vid.webkitSupportsPresentationMode&&vid.webkitSupportsPresentationMode('picture-in-picture')));
+let streamOn=false,tick=null,recTimer=null,vidReady=false,lastKey='';
+// 아이폰은 실시간 스트림 영상의 PiP를 막는 경우가 많아, 번호 그림을 짧은 반복 영상 파일(mp4/webm)로 녹화해서 쓴다
+const recType=()=>{if(!window.MediaRecorder)return'';for(const t of['video/mp4','video/webm;codecs=vp8','video/webm'])if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))return t;return''};
+function record(){
+  if(!cv.captureStream||!recType())return;
+  const st=cv.captureStream(10),rec=new MediaRecorder(st,{mimeType:recType()}),parts=[];
+  const keep=setInterval(()=>{const k=getPick();if(k)paint(cv,k)},100);
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+  rec.onstop=()=>{clearInterval(keep);st.getTracks().forEach(t=>t.stop());if(!parts.length)return;
+    const url=URL.createObjectURL(new Blob(parts,{type:recType().split(';')[0]}));
+    const was=pipActive();if(vid.src&&vid.src.startsWith('blob:'))URL.revokeObjectURL(vid.src);
+    vid.srcObject=null;vid.src=url;vid.loop=true;vid.load();vid.play().catch(()=>{});vidReady=true;if(was)vid.play().catch(()=>{})};
+  rec.start();setTimeout(()=>{try{rec.stop()}catch(e){}},1500);
+}
 function refreshFloat(){
   const pk=getPick();$('fab').hidden=!(mobile&&pk);
-  if(!pk)return;paint(cv,pk);
-  if(mobile&&!streamOn&&cv.captureStream){try{document.body.appendChild(vid);vid.srcObject=cv.captureStream(5);vid.play().catch(()=>{});streamOn=true;tick=setInterval(()=>{const k=getPick();if(k)paint(cv,k)},800)}catch(e){}}
+  if(!pk||!mobile)return;paint(cv,pk);
+  if(!vid.isConnected)document.body.appendChild(vid);
+  const key=JSON.stringify(pk);if(key===lastKey)return;lastKey=key;
+  if(recType()){clearTimeout(recTimer);recTimer=setTimeout(record,300);return}
+  if(!streamOn&&cv.captureStream){try{vid.srcObject=cv.captureStream(5);vid.play().catch(()=>{});streamOn=true;vidReady=true;tick=setInterval(()=>{const k=getPick();if(k)paint(cv,k)},800)}catch(e){}}
 }
+const pipOK=()=>vidReady&&!!((document.pictureInPictureEnabled&&vid.requestPictureInPicture)||(vid.webkitSupportsPresentationMode&&vid.webkitSupportsPresentationMode('picture-in-picture')));
+const pipWhy=()=>!mobile?'pc':!vidReady?(recType()?'영상 준비 중':'녹화 미지원'):!pipOK()?(matchMedia('(display-mode: standalone)').matches||navigator.standalone?'홈 화면 앱 모드에서 PiP 미지원':'브라우저 PiP 미지원'):'';
 function pipActive(){return document.pictureInPictureElement===vid||vid.webkitPresentationMode==='picture-in-picture'}
 function startPip(){
   try{
@@ -567,11 +585,11 @@ function startPip(){
   return Promise.resolve(false);
 }
 function stopPip(){try{if(document.pictureInPictureElement)document.exitPictureInPicture();else if(vid.webkitPresentationMode==='picture-in-picture')vid.webkitSetPresentationMode('inline')}catch(e){}}
-function showSheet(){const pk=getPick();if(!pk)return;const c2=document.createElement('canvas');paint(c2,pk);$('sheetImg').replaceChildren(c2);$('sheet').hidden=false}
-$('fab').addEventListener('click',()=>{if(pipActive()){stopPip();return}if(!streamOn||!pipOK()){showSheet();return}startPip().then(ok=>{if(!ok)showSheet()})});
+function showSheet(){const pk=getPick();if(!pk)return;const c2=document.createElement('canvas');paint(c2,pk);$('sheetImg').replaceChildren(c2);$('sheetWhy').textContent=pipWhy()?'원인: '+pipWhy():'';$('sheet').hidden=false}
+$('fab').addEventListener('click',()=>{if(pipActive()){stopPip();return}if(!pipOK()){showSheet();return}startPip().then(ok=>{if(!ok)showSheet()})});
 $('dhLink').addEventListener('click',e=>{
   if(!mobile||!getPick())return; // 번호를 뽑기 전이거나 PC면 그냥 이동
-  if(streamOn&&pipOK()){startPip();return} // 번호 창을 띄우고 새 창으로 이동
+  if(pipOK()){startPip();return} // 번호 창을 띄우고 새 창으로 이동
   e.preventDefault();showSheet();
 });
 $('sheetClose').addEventListener('click',()=>{$('sheet').hidden=true});
