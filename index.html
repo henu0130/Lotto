@@ -136,7 +136,7 @@ footer p{margin:10px 0 0;font-size:14px}
 .sheet>div{background:var(--card);color:var(--ink);border-radius:22px 22px 0 0;padding:18px max(5vw,16px) calc(20px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
 .sheet h3{margin:0 0 6px;font-size:20px}
 .sheet p{margin:0 0 12px;color:var(--muted);font-size:14px}
-.sheet canvas{width:100%;height:auto;border-radius:14px;display:block}
+.sheet canvas{width:100%;max-width:520px;height:auto;border-radius:14px;display:block}
 .sheet .ctrl{margin-top:14px}
 .sheet a.go{display:grid;place-items:center;text-decoration:none}
 </style>
@@ -537,15 +537,15 @@ document.addEventListener('click',e=>{
   setTimeout(()=>{picked=view;refreshFloat()},0);
 },true);
 function paint(cv,pk){
-  const rows=pk.l||pk.p,W=640,RH=92,H=64+rows.length*RH+8;cv.width=W;cv.height=H;
-  const c=cv.getContext('2d'),F='"Noto Sans KR",sans-serif';
-  c.fillStyle='#14246b';c.fillRect(0,0,W,H);
-  c.fillStyle='#fff';c.font='800 30px '+F;c.textBaseline='middle';c.textAlign='left';c.fillText(pk.t+' · 내 번호',24,34);
-  const ballAt=(x,y,r,col,txt)=>{const g=c.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);g.addColorStop(0,'#fff');g.addColorStop(.25,col);g.addColorStop(1,col);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px ${F}`;c.textAlign='center';c.fillText(txt,x,y+2)};
+  // 작은 PiP 창용: 제목 없이 번호만 촘촘하게 (한 줄 높이 44px)
+  const rows=pk.l||pk.p,S=2,W=340,RH=44,H=rows.length*RH+12;cv.width=W*S;cv.height=H*S;
+  const c=cv.getContext('2d'),F='"Noto Sans KR",sans-serif';c.scale(S,S);
+  c.fillStyle='#14246b';c.fillRect(0,0,W,H);c.textBaseline='middle';
+  const ballAt=(x,y,r,col,txt)=>{const g=c.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);g.addColorStop(0,'#fff');g.addColorStop(.25,col);g.addColorStop(1,col);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px ${F}`;c.textAlign='center';c.fillText(txt,x,y+1)};
   rows.forEach((g,i)=>{
-    const y=64+i*RH+RH/2;c.fillStyle='#ffe27a';c.font='900 30px '+F;c.textAlign='left';c.fillText(L[i],22,y+2);
-    if(pk.l){g.forEach((n,k)=>ballAt(98+k*92,y,38,LC[cls(n)],String(n)))}
-    else{const jt=PJ(g.j);c.fillStyle='#fff';c.beginPath();c.roundRect?c.roundRect(60,y-26,122,52,12):c.rect(60,y-26,122,52);c.fill();c.fillStyle='#14246b';c.font='900 26px '+F;c.textAlign='center';c.fillText(jt,121,y+2);g.d.forEach((n,k)=>ballAt(232+k*68,y,30,PC[k],String(n)))}
+    const y=6+i*RH+RH/2;c.fillStyle='#ffe27a';c.font='900 16px '+F;c.textAlign='left';c.fillText(L[i],10,y+1);
+    if(pk.l){g.forEach((n,k)=>ballAt(54+k*46,y,19,LC[cls(n)],String(n)))}
+    else{c.fillStyle='#fff';c.beginPath();c.roundRect?c.roundRect(28,y-14,66,28,8):c.rect(28,y-14,66,28);c.fill();c.fillStyle='#14246b';c.font='900 14px '+F;c.textAlign='center';c.fillText(PJ(g.j),61,y+1);g.d.forEach((n,k)=>ballAt(118+k*38,y,16,PC[k],String(n)))}
   });
 }
 const cv=document.createElement('canvas'),vid=document.createElement('video');
