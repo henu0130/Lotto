@@ -555,16 +555,27 @@ vid.className='pipv';vid.muted=true;vid.playsInline=true;vid.setAttribute('plays
 let streamOn=false,tick=null,recTimer=null,vidReady=false,lastKey='';
 // 아이폰은 실시간 스트림 영상의 PiP를 막는 경우가 많아, 번호 그림을 짧은 반복 영상 파일(mp4/webm)로 녹화해서 쓴다
 const recType=()=>{if(!window.MediaRecorder)return'';for(const t of['video/mp4','video/webm;codecs=vp8','video/webm'])if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))return t;return''};
+let recErr='';
+function useStream(){ // 녹화가 안 되면 실시간 스트림으로 대신
+  if(streamOn||!cv.captureStream)return;
+  try{vid.removeAttribute('src');vid.srcObject=cv.captureStream(5);vid.play().catch(()=>{});streamOn=true;vidReady=true;tick=setInterval(()=>{const k=getPick();if(k)paint(cv,k)},800)}catch(e){recErr+=' / 스트림 실패';}
+}
 function record(){
-  if(!cv.captureStream||!recType())return;
-  const st=cv.captureStream(10),rec=new MediaRecorder(st,{mimeType:recType()}),parts=[];
+  let st,rec;const parts=[];
+  try{st=cv.captureStream(10);rec=new MediaRecorder(st,{mimeType:recType()})}catch(e){recErr='녹화 시작 실패';useStream();return}
   const keep=setInterval(()=>{const k=getPick();if(k)paint(cv,k)},100);
+  const guard=setTimeout(()=>{if(!vidReady){recErr='녹화 결과 없음';useStream()}},4000);
   rec.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
-  rec.onstop=()=>{clearInterval(keep);st.getTracks().forEach(t=>t.stop());if(!parts.length)return;
+  rec.onerror=()=>{recErr='녹화 오류'};
+  rec.onstop=()=>{clearInterval(keep);st.getTracks().forEach(t=>t.stop());
+    if(!parts.length){clearTimeout(guard);recErr='녹화 결과 없음';useStream();return}
     const url=URL.createObjectURL(new Blob(parts,{type:recType().split(';')[0]}));
-    const was=pipActive();if(vid.src&&vid.src.startsWith('blob:'))URL.revokeObjectURL(vid.src);
-    vid.srcObject=null;vid.src=url;vid.loop=true;vid.load();vid.play().catch(()=>{});vidReady=true;if(was)vid.play().catch(()=>{})};
-  rec.start();setTimeout(()=>{try{rec.stop()}catch(e){}},1500);
+    if(vid.src&&vid.src.startsWith('blob:'))URL.revokeObjectURL(vid.src);
+    clearInterval(tick);streamOn=false;vid.srcObject=null;vid.src=url;vid.loop=true;vid.load();
+    vid.addEventListener('loadeddata',()=>{clearTimeout(guard);vidReady=true;recErr=''},{once:true});
+    vid.addEventListener('error',()=>{recErr='영상 재생 실패';useStream()},{once:true});
+    vid.play().catch(()=>{});};
+  try{rec.start(250);setTimeout(()=>{try{rec.stop()}catch(e){}},1500)}catch(e){clearInterval(keep);recErr='녹화 시작 실패';useStream()}
 }
 function refreshFloat(){
   const pk=getPick();$('fab').hidden=!(mobile&&pk);
@@ -575,7 +586,7 @@ function refreshFloat(){
   if(!streamOn&&cv.captureStream){try{vid.srcObject=cv.captureStream(5);vid.play().catch(()=>{});streamOn=true;vidReady=true;tick=setInterval(()=>{const k=getPick();if(k)paint(cv,k)},800)}catch(e){}}
 }
 const pipOK=()=>vidReady&&!!((document.pictureInPictureEnabled&&vid.requestPictureInPicture)||(vid.webkitSupportsPresentationMode&&vid.webkitSupportsPresentationMode('picture-in-picture')));
-const pipWhy=()=>!mobile?'pc':!vidReady?(recType()?'영상 준비 중':'녹화 미지원'):!pipOK()?(matchMedia('(display-mode: standalone)').matches||navigator.standalone?'홈 화면 앱 모드에서 PiP 미지원':'브라우저 PiP 미지원'):'';
+const pipWhy=()=>!mobile?'pc':!vidReady?(recErr||(recType()?'영상 준비 중':'녹화 미지원')):!pipOK()?(matchMedia('(display-mode: standalone)').matches||navigator.standalone?'홈 화면 앱 모드에서 PiP 미지원':'브라우저 PiP 미지원')+(recErr?' ('+recErr+')':''):'';
 function pipActive(){return document.pictureInPictureElement===vid||vid.webkitPresentationMode==='picture-in-picture'}
 function startPip(){
   try{
