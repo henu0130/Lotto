@@ -541,7 +541,8 @@ function paint(cv,pk){
   const rows=pk.l||pk.p,S=2,W=340,RH=44,H=rows.length*RH+12;cv.width=W*S;cv.height=H*S;
   const c=cv.getContext('2d'),F='"Noto Sans KR",sans-serif';c.scale(S,S);
   c.fillStyle='#14246b';c.fillRect(0,0,W,H);c.textBaseline='middle';
-  const ballAt=(x,y,r,col,txt)=>{const g=c.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);g.addColorStop(0,'#fff');g.addColorStop(.25,col);g.addColorStop(1,col);c.fillStyle=g;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.fillStyle='#fff';c.font=`900 ${Math.round(r*.95)}px ${F}`;c.textAlign='center';c.fillText(txt,x,y+1)};
+  // 반사광 없이 단색 공 + 테두리, 숫자는 굵게 하고 어두운 외곽선을 둘러 또렷하게
+  const ballAt=(x,y,r,col,txt)=>{c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.lineWidth=1.5;c.strokeStyle='rgba(0,0,0,.25)';c.stroke();c.font=`900 ${Math.round(r*1.05)}px ${F}`;c.textAlign='center';c.lineJoin='round';c.lineWidth=3;c.strokeStyle='rgba(0,0,0,.35)';c.strokeText(txt,x,y+1);c.fillStyle='#fff';c.fillText(txt,x,y+1)};
   rows.forEach((g,i)=>{
     const y=6+i*RH+RH/2;c.fillStyle='#ffe27a';c.font='900 16px '+F;c.textAlign='left';c.fillText(L[i],10,y+1);
     if(pk.l){g.forEach((n,k)=>ballAt(54+k*46,y,19,LC[cls(n)],String(n)))}
